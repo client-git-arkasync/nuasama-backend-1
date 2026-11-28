@@ -1,6 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { env } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
 
 import { authRouter } from './modules/auth/router/auth.router';
@@ -17,8 +18,12 @@ const app: Application = express();
 
 // Middlewares
 app.use(helmet());
+const allowedOrigins = (env.CORS_ALLOWED_ORIGINS || 'http://localhost:3000')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 app.use(cors({
-  origin: process.env.CORS_ALLOWED_ORIGINS,
+  origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
   credentials: true,
 }));
 app.use(express.json({

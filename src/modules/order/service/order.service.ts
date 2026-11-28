@@ -12,6 +12,7 @@ export const createOrderSchema = z.object({
   items: z.array(z.object({
     menu_item_id: z.string().uuid(),
     qty: z.number().int().min(1),
+    notes: z.string().max(255).optional().nullable(),
   })).optional(),
 });
 
@@ -64,7 +65,7 @@ export class OrderService {
     }
 
     // Get cart items or payload items
-    let cartItems: Array<{ menu_item_id: string; qty: number; price: number; name: string; use_stock?: boolean }> = [];
+    let cartItems: Array<{ menu_item_id: string; qty: number; price: number; name: string; use_stock?: boolean; notes?: string | null }> = [];
 
     if (params.items && params.items.length > 0) {
       for (const reqItem of params.items) {
@@ -80,7 +81,8 @@ export class OrderService {
             qty: reqItem.qty, 
             price: mi.discount_price ? Number(mi.discount_price) : Number(mi.price), 
             name: mi.name,
-            use_stock: mi.use_stock
+            use_stock: mi.use_stock,
+            notes: reqItem.notes ? reqItem.notes.trim().slice(0, 255) : null,
           });
         }
       }
@@ -104,7 +106,8 @@ export class OrderService {
             qty: ci.qty,
             price: mi.discount_price ? Number(mi.discount_price) : Number(mi.price),
             name: mi.name,
-            use_stock: mi.use_stock
+            use_stock: mi.use_stock,
+            notes: ci.notes || null,
           });
         }
       }
@@ -162,6 +165,7 @@ export class OrderService {
           menu_item_id: ci.menu_item_id,
           qty: ci.qty,
           price_at_order: ci.price,
+          notes: ci.notes || null,
         })),
       });
 
@@ -344,9 +348,11 @@ export class OrderService {
         menu_item_id: oi.menu_item_id,
         menu_name: oi.menu_items.name,
         product_type: (oi.menu_items as any).product_type || 'fnb',
+        photo_url: oi.menu_items.photo_url || '',
         qty: oi.qty,
         price_at_order: Number(oi.price_at_order),
         subtotal: Number(oi.price_at_order) * oi.qty,
+        notes: oi.notes || '',
       })),
     };
   }

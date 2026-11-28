@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { authService } from '../service/auth.service';
-import { registerSchema, loginSchema } from '../auth';
+import { registerSchema, loginSchema, googleAuthSchema } from '../auth';
 import { AppError } from '../../../utils/AppError';
+import { env } from '../../../config/env';
 
 export class AuthController {
   async register(req: Request, res: Response, next: NextFunction) {
@@ -30,9 +31,49 @@ export class AuthController {
     }
   }
 
+  redirectToGoogle(req: Request, res: Response, next: NextFunction) {
+    try {
+      const redirect = req.query.redirect as string;
+      const url = authService.getGoogleAuthUrl(redirect);
+      res.redirect(url);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async googleCallback(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { code, state, error } = req.query;
+      const frontendBase = env.CORS_ALLOWED_ORIGINS?.split(',')[0] || 'http://localhost:3000';
+      const targetRedirect = (state as string) || '/';
+
+      if (error) {
+        return res.redirect(`${frontendBase}/auth/login?error=${encodeURIComponent(String(error))}`);
+      }
+
+      if (!code || typeof code !== 'string') {
+        return res.redirect(`${frontendBase}/auth/login?error=Kode+otorisasi+Google+tidak+ditemukan`);
+      }
+
+      const result = await authService.loginWithGoogleCallback(code);
+
+      res.redirect(
+        `${frontendBase}/auth/callback?token=${result.token}&redirect=${encodeURIComponent(targetRedirect)}`
+      );
+    } catch (err: any) {
+      const frontendBase = env.CORS_ALLOWED_ORIGINS?.split(',')[0] || 'http://localhost:3000';
+      res.redirect(`${frontendBase}/auth/login?error=${encodeURIComponent(err.message || 'Login dengan Google gagal')}`);
+    }
+  }
+
   async loginWithGoogle(req: Request, res: Response, next: NextFunction) {
     try {
-      throw new AppError('Google login belum dikonfigurasi, hubungi administrator', 501);
+      const result = googleAuthSchema.safeParse(req.body);
+      if (!result.success) {
+        throw new AppError('ID token Google wajib diisi', 400);
+      }
+      const data = await authService.loginWithGoogleIdToken(result.data.id_token);
+      res.status(200).json({ status: 'success', data });
     } catch (err) {
       next(err);
     }

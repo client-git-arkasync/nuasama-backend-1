@@ -48,7 +48,7 @@ export const historyQuerySchema = z.object({
 });
 
 export const updateSettingsSchema = z.object({
-  ppn: z.number().min(0).max(100),
+  ppn: z.union([z.number(), z.string().transform(Number)]).pipe(z.number().min(0).max(100)).nullish().transform(val => val ?? 0),
   use_ppn: z.boolean(),
 });
 
@@ -411,6 +411,7 @@ export class AdminService {
         qty: oi.qty,
         price_at_order: Number(oi.price_at_order),
         subtotal: Number(oi.price_at_order) * oi.qty,
+        notes: oi.notes || '',
       })),
     };
   }
